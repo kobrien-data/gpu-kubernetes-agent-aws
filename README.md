@@ -1,1 +1,1 @@
-# gpu-kubernetes-agent-azure
+# gpu-kubernetes-agent-aws
