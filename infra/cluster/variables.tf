@@ -1,0 +1,33 @@
+variable "cluster_name" {
+  description = "Name of the EKS cluster; used for resource names and the kubernetes.io/cluster tags."
+  type        = string
+  default     = "gpu-k8s-agent"
+}
+
+variable "vpc_cidr" {
+  description = "CIDR block for the VPC."
+  type        = string
+  default     = "10.0.0.0/16"
+
+  validation {
+    condition     = can(cidrhost(var.vpc_cidr, 0))
+    error_message = "vpc_cidr must be a valid IPv4 CIDR block."
+  }
+}
+
+variable "az_count" {
+  description = "Number of Availability Zones to spread subnets across. EKS requires at least 2."
+  type        = number
+  default     = 2
+
+  validation {
+    condition     = var.az_count >= 2
+    error_message = "az_count must be at least 2 (EKS control plane requires two AZs)."
+  }
+}
+
+variable "region" {
+  description = "AWS region to deploy the cluster into."
+  type        = string
+  default     = "us-east-1"
+}
