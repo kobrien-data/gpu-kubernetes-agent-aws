@@ -31,3 +31,22 @@ variable "region" {
   type        = string
   default     = "us-east-1"
 }
+
+variable "system_instance_type" {
+  description = "Instance type for the always-on system node group."
+  type        = string
+  default     = "t3.medium"
+}
+
+variable "cluster_version" {
+  description = "Kubernetes version for the EKS control plane. Verify it is a currently supported EKS version before applying."
+  type        = string
+  default     = "1.31"
+}
+
+variable "gpu_instance_type" {
+  description = "Instance type for the GPU node group (e.g. g4dn.xlarge = 1x NVIDIA T4)."
+  type        = string
+  default     = "g4dn.xlarge"
+}
+
