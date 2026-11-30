@@ -2,10 +2,12 @@ resource "aws_eks_node_group" "gpu" {
     cluster_name = aws_eks_cluster.main.name
     node_group_name = "gpu"
     node_role_arn = aws_iam_role.node.arn
-    subnet_ids = aws_subnet.private[*].id
+    subnet_ids = aws_subnet.public[*].id
+    # only use for NAT
+    # subnet_ids = aws_subnet.private[*].id
 
     ami_type = "AL2023_x86_64_NVIDIA"
-    instance_type = [var.gpu_instance_type]
+    instance_types = [var.gpu_instance_type]
     capacity_type = "ON_DEMAND"
     disk_size = 100
 

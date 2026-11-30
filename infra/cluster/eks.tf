@@ -4,7 +4,9 @@ resource "aws_eks_cluster" "main" {
     version = var.cluster_version
 
     vpc_config {
-        subnet_ids = concat(aws_subnet.private[*].id, aws_subnet.public[*].id)
+        subnet_ids = aws_subnet.public[*].id
+        # only use of using NAT
+        # subnet_ids = concat(aws_subnet.private[*].id, aws_subnet.public[*].id)
         endpoint_private_access = true
         # public access is turned on as this is a learning project. 
         # In an enterprise env, it can be restricted with public_access_cidrs or go fully private
