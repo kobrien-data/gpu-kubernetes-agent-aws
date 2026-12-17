@@ -1,0 +1,29 @@
+# Cluster Autoscaler values (chart 9.44.0 / app 1.31.0, matching EKS 1.31).
+# Installed by `make up` / `make autoscaler` in infra/cluster/Makefile, which
+# injects autoDiscovery.clusterName, awsRegion, and the IRSA role ARN via --set.
+
+cloudProvider: aws
+
+# keep the autoscaler on the always-on system node group
+nodeSelector:
+  workload: system
+
+replicaCount: 1
+
+# explicit requests guarantee room on the t3.medium system node
+resources:
+  requests:
+    cpu: 100m
+    memory: 300Mi
+  limits:
+    memory: 500Mi
+
+rbac:
+  create: true
+  serviceAccount:
+    create: true
+    # must match system:serviceaccount:kube-system:cluster-autoscaler in iam.tf
+    name: cluster-autoscaler
+
+extraArgs:
+  v: 2

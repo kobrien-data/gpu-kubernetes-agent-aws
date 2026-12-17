@@ -36,7 +36,7 @@ GPU Operator + autoscaler).
 | Add-ons — vpc-cni, coredns, kube-proxy, eks-pod-identity-agent, aws-ebs-csi-driver | ✅ Running |
 | Node groups — system (`t3.medium`) + GPU (`g4dn.xlarge` Spot, scale-to-zero) | ✅ system tested · GPU pending Week 2 |
 | `make up` / `down` / `verify-clean` | ✅ Working |
-| Cluster Autoscaler | 🚧 Next (Week 1 tail) |
+| Cluster Autoscaler | 🚧 Automated in `make up` via Helm (chart `9.44.0` / CA `1.31.0`); live scale-from-zero test pending |
 | NVIDIA GPU Operator + vLLM + monitoring | ⬜ Week 2 |
 | Diagnostic agent + chaos manifests | ⬜ Week 3 |
 | GitOps + eval + publish | ⬜ Week 4 |
@@ -50,7 +50,8 @@ infra/
 └── cluster/     # Stage 1: VPC + EKS + node groups (S3 remote state)
     ├── Makefile #   make up / down / verify-clean / kubeconfig
     └── backend.hcl  # bucket + region for the S3 backend (gitignored)
-gitops/          # (planned) Argo CD / Flux app definitions
+gitops/
+└── cluster-autoscaler/ # Helm values for Cluster Autoscaler (Argo CD/Flux in Week 4)
 agent/           # (planned) read-only pod-diagnosis agent
 chaos/           # (planned) broken-workload manifests
 docs/
@@ -72,6 +73,14 @@ The cluster backend keeps stable, non-secret values (`key`, `encrypt`, `use_lock
 in `versions.tf`; the account-specific bucket name and region are passed at init time
 via `-backend-config=backend.hcl`. Backend blocks can't reference variables, which is
 why these are supplied rather than interpolated.
+
+### Cluster Autoscaler via Makefile + Helm
+`make up` installs Cluster Autoscaler with `helm upgrade --install` *after*
+`terraform apply` finishes, keeping the Terraform stack AWS-only (no provider
+chicken-and-egg). It pulls the cluster name, region, and `cluster_autoscaler_role_arn`
+from Make variables and `terraform output`, so no account IDs are committed. Re-run
+just this step with `make autoscaler`. See decision #11 in
+[docs/decisions.md](docs/decisions.md).
 
 ### No NAT gateway
 The VPC uses **public subnets only** — a NAT gateway adds ~$33/month. Nodes get public
@@ -113,9 +122,9 @@ region = "us-east-1"
 
 ```bash
 cd infra/cluster
-make up             # terraform init (remote backend) + apply, ~15-20 min
-make kubeconfig     # point kubectl at the cluster
+make up             # terraform init + apply (~15-20 min), kubeconfig, Cluster Autoscaler
 kubectl get nodes   # expect one Ready t3.medium system node
+kubectl -n kube-system get deploy cluster-autoscaler   # expect 1/1 Ready
 ```
 
 ### 3. Tear down (every session)
