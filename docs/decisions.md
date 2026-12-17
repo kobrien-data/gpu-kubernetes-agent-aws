@@ -130,3 +130,22 @@ bastion or VPN.
 **Trade-off:** The API server is reachable from the internet (still IAM-authenticated).
 **For production**, restrict with `public_access_cidrs` (e.g. your IP) or go fully
 private. Noted as a known gap.
+
+## 11. Cluster Autoscaler installed from the Makefile, after apply
+
+**Decision:** `make up` runs `terraform apply`, refreshes kubeconfig, and then runs
+`helm upgrade --install` for the Cluster Autoscaler using
+`gitops/cluster-autoscaler/values.yaml`. Chart `9.44.0` (Cluster Autoscaler `1.31.0`)
+is pinned to match the EKS `1.31` control plane.
+
+**Why:** Decision #7 rules out the Terraform `helm`/`kubernetes` providers, which
+initialise before the cluster exists on a fresh apply. Calling Helm from the Makefile
+*after* `terraform apply` avoids that chicken-and-egg while still making `make up` a
+one-command rebuild. Cluster-specific values (`autoDiscovery.clusterName`, `awsRegion`,
+and the IRSA role ARN from `terraform output cluster_autoscaler_role_arn`) are passed
+with `--set` so account/region details stay out of Git (same spirit as decision #3).
+
+**Trade-off:** The release is still applied imperatively rather than reconciled by
+GitOps; Argo CD/Flux can adopt the same `values.yaml` in Week 4. Cluster Autoscaler
+creates no load balancers or EBS volumes, so `make down` only scales its deployment to
+zero (best-effort) to stop it racing ASG deletion during `terraform destroy`.

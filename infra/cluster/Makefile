@@ -1,25 +1,48 @@
 # Makefile for the cluster stack (VPC + EKS + GPU/system node groups).
 #
-#   make up            - init (remote backend) + apply
+#   make up            - init (remote backend) + apply + install Cluster Autoscaler
+#   make autoscaler    - install/upgrade Cluster Autoscaler via Helm
 #   make down          - delete k8s-managed AWS resources, THEN terraform destroy
 #   make verify-clean  - AWS CLI sweep for orphaned resources that outlive destroy
 #   make kubeconfig    - point kubectl at the cluster
 #
 # Override any of these on the command line, e.g. `make up REGION=us-east-2`.
 
-TERRAFORM      ?= terraform
-KUBECTL        ?= kubectl
-AWS            ?= aws
-CLUSTER_NAME   ?= gpu-k8s-agent
-REGION         ?= us-east-1
-BACKEND_CONFIG ?= backend.hcl
+TERRAFORM        ?= terraform
+KUBECTL          ?= kubectl
+HELM             ?= helm
+AWS              ?= aws
+CLUSTER_NAME     ?= gpu-k8s-agent
+REGION           ?= us-east-1
+BACKEND_CONFIG   ?= backend.hcl
+CA_NAMESPACE     ?= kube-system
+CA_RELEASE       ?= cluster-autoscaler
+CA_CHART         ?= autoscaler/cluster-autoscaler
+CA_CHART_VERSION ?= 9.44.0
+CA_VALUES        ?= ../../gitops/cluster-autoscaler/values.yaml
 
-.PHONY: up down verify-clean kubeconfig
+.PHONY: up autoscaler down verify-clean kubeconfig
 
-## up: wire the S3 backend, then build the cluster.
+## up: wire the S3 backend, build the cluster, then install the Cluster Autoscaler.
 up:
 	$(TERRAFORM) init -input=false -backend-config=$(BACKEND_CONFIG)
 	$(TERRAFORM) apply -input=false -auto-approve
+	$(MAKE) kubeconfig
+	$(MAKE) autoscaler
+
+## autoscaler: Helm runs AFTER apply so Terraform stays AWS-only (decision #7).
+## Account/region-specific values come from Make vars and terraform output.
+autoscaler:
+	$(HELM) repo add autoscaler https://kubernetes.github.io/autoscaler --force-update
+	$(HELM) repo update autoscaler
+	$(HELM) upgrade --install $(CA_RELEASE) $(CA_CHART) \
+		--version $(CA_CHART_VERSION) \
+		--namespace $(CA_NAMESPACE) --create-namespace \
+		--values $(CA_VALUES) \
+		--set autoDiscovery.clusterName=$(CLUSTER_NAME) \
+		--set awsRegion=$(REGION) \
+		--set-string 'rbac.serviceAccount.annotations.eks\.amazonaws\.com/role-arn'=$$($(TERRAFORM) output -raw cluster_autoscaler_role_arn) \
+		--wait --timeout 5m
 
 ## kubeconfig: configure kubectl for this cluster.
 kubeconfig:
@@ -32,6 +55,7 @@ kubeconfig:
 ## the destroy.
 down:
 	-$(AWS) eks update-kubeconfig --name $(CLUSTER_NAME) --region $(REGION)
+	-$(KUBECTL) -n $(CA_NAMESPACE) scale deployment $(CA_RELEASE) --replicas=0 --timeout=30s 2>/dev/null
 	-$(KUBECTL) get svc -A \
 		-o jsonpath='{range .items[?(@.spec.type=="LoadBalancer")]}{.metadata.namespace} {.metadata.name}{"\n"}{end}' 2>/dev/null \
 		| while read ns name; do [ -n "$$name" ] && $(KUBECTL) -n $$ns delete svc $$name --wait; done
