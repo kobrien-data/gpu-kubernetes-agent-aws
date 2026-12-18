@@ -41,7 +41,7 @@ variable "system_instance_type" {
 variable "cluster_version" {
   description = "Kubernetes version for the EKS control plane. Verify it is a currently supported EKS version before applying."
   type        = string
-  default     = "1.31"
+  default     = "1.37"
 }
 
 variable "gpu_instance_type" {
