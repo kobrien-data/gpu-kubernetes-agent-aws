@@ -18,7 +18,7 @@ variable "vpc_cidr" {
 variable "az_count" {
   description = "Number of Availability Zones to spread subnets across. EKS requires at least 2."
   type        = number
-  default     = 2
+  default     = 4
 
   validation {
     condition     = var.az_count >= 2
