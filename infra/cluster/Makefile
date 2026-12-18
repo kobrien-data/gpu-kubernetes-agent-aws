@@ -18,7 +18,7 @@ BACKEND_CONFIG   ?= backend.hcl
 CA_NAMESPACE     ?= kube-system
 CA_RELEASE       ?= cluster-autoscaler
 CA_CHART         ?= autoscaler/cluster-autoscaler
-CA_CHART_VERSION ?= 9.44.0
+CA_CHART_VERSION ?= 9.61.0
 CA_VALUES        ?= ../../gitops/cluster-autoscaler/values.yaml
 
 .PHONY: up autoscaler down verify-clean kubeconfig
