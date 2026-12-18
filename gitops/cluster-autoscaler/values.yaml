@@ -1,8 +1,11 @@
-# Cluster Autoscaler values (chart 9.44.0 / app 1.31.0, matching EKS 1.31).
+# Cluster Autoscaler values (chart 9.61.0 / app 1.37.0, matching EKS 1.37).
 # Installed by `make up` / `make autoscaler` in infra/cluster/Makefile, which
 # injects autoDiscovery.clusterName, awsRegion, and the IRSA role ARN via --set.
 
 cloudProvider: aws
+
+# chart 9.61+ otherwise names resources <release>-aws-cluster-autoscaler
+fullnameOverride: cluster-autoscaler
 
 # keep the autoscaler on the always-on system node group
 nodeSelector:
