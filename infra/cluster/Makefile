@@ -76,10 +76,18 @@ verify-clean:
 		          "Name=instance-state-name,Values=pending,running,stopping,stopped" \
 		--query "Reservations[].Instances[].InstanceId" --output text); \
 	if [ -n "$$ec2" ]; then echo "  EC2 instances present: $$ec2"; fail=1; fi; \
+	asgs=$$($(AWS) autoscaling describe-auto-scaling-groups --region $(REGION) \
+		--query "AutoScalingGroups[?Tags[?Key=='eks:cluster-name' && Value=='$(CLUSTER_NAME)'] || Tags[?Key=='kubernetes.io/cluster/$(CLUSTER_NAME)' && Value=='owned']].AutoScalingGroupName" \
+		--output text 2>/dev/null); \
+	if [ -n "$$asgs" ]; then echo "  Auto Scaling groups present: $$asgs"; fail=1; fi; \
 	vols=$$($(AWS) ec2 describe-volumes --region $(REGION) \
-		--filters "Name=tag:kubernetes.io/cluster/$(CLUSTER_NAME),Values=owned,shared" \
-		--query "Volumes[].VolumeId" --output text); \
-	if [ -n "$$vols" ]; then echo "  EBS volumes present: $$vols"; fail=1; fi; \
+		--query "Volumes[?State=='available' || Tags[?Key=='kubernetes.io/cluster/$(CLUSTER_NAME)' && (Value=='owned' || Value=='shared')] || Tags[?Key=='ebs.csi.aws.com/cluster' && Value=='true']].[VolumeId,State]" \
+		--output text); \
+	if [ -n "$$vols" ]; then echo "  EBS volumes present (cluster-tagged, CSI, or unattached - review): $$vols"; fail=1; fi; \
+	enis=$$($(AWS) ec2 describe-network-interfaces --region $(REGION) \
+		--query "NetworkInterfaces[?Status=='available' || Tags[?Key=='kubernetes.io/cluster/$(CLUSTER_NAME)' && (Value=='owned' || Value=='shared')] || Tags[?Key=='eks:cluster-name' && Value=='$(CLUSTER_NAME)'] || Tags[?Key=='aws:eks:cluster-name' && Value=='$(CLUSTER_NAME)']].[NetworkInterfaceId,Status]" \
+		--output text); \
+	if [ -n "$$enis" ]; then echo "  ENIs present (cluster-tagged or unattached - review): $$enis"; fail=1; fi; \
 	eips=$$($(AWS) ec2 describe-addresses --region $(REGION) \
 		--query "Addresses[?AssociationId==null].PublicIp" --output text); \
 	if [ -n "$$eips" ]; then echo "  Unassociated Elastic IPs (review): $$eips"; fail=1; fi; \
@@ -89,6 +97,9 @@ verify-clean:
 	clbs=$$($(AWS) elb describe-load-balancers --region $(REGION) \
 		--query "LoadBalancerDescriptions[].LoadBalancerName" --output text 2>/dev/null); \
 	if [ -n "$$clbs" ]; then echo "  Classic load balancers (review): $$clbs"; fail=1; fi; \
+	roles=$$($(AWS) iam list-roles \
+		--query "Roles[?starts_with(RoleName, '$(CLUSTER_NAME)-')].RoleName" --output text 2>/dev/null); \
+	if [ -n "$$roles" ]; then echo "  IAM roles present (not billed, but block rebuilds): $$roles"; fail=1; fi; \
 	if [ $$fail -eq 0 ]; then \
 		echo "CLEAN: no leftover cluster resources found."; \
 	else \
