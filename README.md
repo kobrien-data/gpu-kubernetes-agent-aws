@@ -36,7 +36,7 @@ GPU Operator + autoscaler).
 | Add-ons — vpc-cni, coredns, kube-proxy, eks-pod-identity-agent, aws-ebs-csi-driver | ✅ Running |
 | Node groups — system (`t3.medium`) + GPU (`g4dn.xlarge` Spot, scale-to-zero) | ✅ system tested · GPU pending Week 2 |
 | `make up` / `down` / `verify-clean` | ✅ Working |
-| Cluster Autoscaler | 🚧 Automated in `make up` via Helm (chart `9.44.0` / CA `1.31.0`); live scale-from-zero test pending |
+| Cluster Autoscaler | 🚧 Automated in `make up` via Helm (chart `9.61.0` / CA `1.37.0`); live scale-from-zero test pending |
 | NVIDIA GPU Operator + vLLM + monitoring | ⬜ Week 2 |
 | Diagnostic agent + chaos manifests | ⬜ Week 3 |
 | GitOps + eval + publish | ⬜ Week 4 |
@@ -140,11 +140,20 @@ make verify-clean   # must print "CLEAN"
 |---|---|---|---|
 | `region` | both | `us-east-1` | AWS region |
 | `cluster_name` | cluster | `gpu-k8s-agent` | EKS cluster name |
-| `cluster_version` | cluster | `1.31` | Kubernetes version (verify still supported) |
+| `cluster_version` | cluster | `1.37` | Kubernetes version (standard support through Nov 2027) |
 | `vpc_cidr` | cluster | `10.0.0.0/16` | VPC CIDR |
 | `az_count` | cluster | `2` | Availability Zones (min 2) |
 | `system_instance_type` | cluster | `t3.medium` | Always-on system node group |
 | `gpu_instance_type` | cluster | `g4dn.xlarge` | GPU node group (1x T4) |
+
+Aligned versions (see decision #12 in [docs/decisions.md](docs/decisions.md)):
+
+| Component | Version |
+|---|---|
+| EKS / node AMIs | `1.37` on `AL2023_x86_64_STANDARD` & `AL2023_x86_64_NVIDIA` |
+| Cluster Autoscaler | Helm chart `9.61.0` (app `1.37.0`) |
+| EKS add-ons | Default `1.37`-compatible builds (resolved by EKS) |
+| NVIDIA GPU Operator (Week 2) | `v26.7.x` with `driver.enabled=false` on the NVIDIA AMI |
 
 ## Cost
 
