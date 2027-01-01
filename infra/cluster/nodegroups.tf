@@ -8,12 +8,12 @@ resource "aws_eks_node_group" "gpu" {
 
   ami_type       = "AL2023_x86_64_NVIDIA"
   instance_types = [var.gpu_instance_type]
-  capacity_type  = "SPOT"
+  capacity_type  = "ON_DEMAND"
   disk_size      = 100
 
   scaling_config {
-    desired_size = 0
-    min_size     = 0 # scales to 0 when idle
+    desired_size = 1
+    min_size     = 1 # scales to 0 when idle
     max_size     = 1
   }
 

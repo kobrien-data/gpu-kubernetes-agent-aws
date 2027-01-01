@@ -135,8 +135,8 @@ private. Noted as a known gap.
 
 **Decision:** `make up` runs `terraform apply`, refreshes kubeconfig, and then runs
 `helm upgrade --install` for the Cluster Autoscaler using
-`gitops/cluster-autoscaler/values.yaml`. Chart `9.44.0` (Cluster Autoscaler `1.31.0`)
-is pinned to match the EKS `1.31` control plane.
+`gitops/cluster-autoscaler/values.yaml`. Chart `9.61.0` (Cluster Autoscaler `1.37.0`)
+is pinned to match the EKS `1.37` control plane.
 
 **Why:** Decision #7 rules out the Terraform `helm`/`kubernetes` providers, which
 initialise before the cluster exists on a fresh apply. Calling Helm from the Makefile
@@ -149,3 +149,25 @@ with `--set` so account/region details stay out of Git (same spirit as decision 
 GitOps; Argo CD/Flux can adopt the same `values.yaml` in Week 4. Cluster Autoscaler
 creates no load balancers or EBS volumes, so `make down` only scales its deployment to
 zero (best-effort) to stop it racing ASG deletion during `terraform destroy`.
+
+## 12. EKS 1.37 and version alignment
+
+**Decision:** Run EKS **`1.37`** (standard support through Nov 2027) and keep the
+surrounding components on versions validated against it:
+
+- **Cluster Autoscaler:** chart `9.61.0` (app `1.37.0`), matching the K8s minor.
+- **Node AMIs:** `AL2023_x86_64_STANDARD` / `AL2023_x86_64_NVIDIA` (AL2 is retired).
+- **EKS add-ons:** unpinned in `eks.tf`, so EKS resolves the default compatible build
+  for `1.37` (`vpc-cni`, `coredns`, `kube-proxy`, `eks-pod-identity-agent`,
+  `aws-ebs-csi-driver`).
+- **GPU Operator (Week 2):** `v26.7.x`, which supports EKS K8s `1.33–1.37` and the T4.
+
+**Why:** EKS `1.31` reached end of support, and `1.32`–`1.34` had already entered paid
+extended support. `1.37` gives the longest standard-support runway and is the newest
+minor with a matching Cluster Autoscaler release (`1.37.0`) and GPU Operator support.
+
+**Trade-off:** Running the newest K8s minor means some third-party charts lag a few
+weeks behind new releases. NVIDIA's EKS validation matrix lists Ubuntu rather than
+Amazon Linux 2023; on `AL2023_x86_64_NVIDIA` the GPU Operator must run with
+`driver.enabled=false` so it uses the AMI's preinstalled driver and toolkit. Revisit
+before Nov 2027 (or bump `cluster_version` and `CA_CHART_VERSION` together earlier).
